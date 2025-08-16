@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Formulaire PESS / mPESS</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-50">
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    // --- Code React identique à celui que tu avais ---
+    const { useState, useMemo } = React;
+
+    const DEMO_WEIGHTS = {
+      age: {"<40": 0,"40-49": 1,"50-59": 2,"≥60": 3},
+      smoking: { never: 0, former: 1, current: 2 },
+      items: {
+        rootPlaning: 2,
+        looseTooth: 2,
+        boneLossTold: 2,
+        toothNotRight: 2,
+        selfRatedGumsTeeth: { good: 0, fair: 1, poor: 2 },
+      },
+    };
+
+    const defaultAnswers = {
+      mode: "mPESS",
+      age: "40-49",
+      smoking: "never",
+      selfRated: "good",
+      rootPlaning: false,
+      looseTooth: false,
+      boneLossTold: false,
+      toothNotRight: false,
+    };
+
+    function pretty(obj) { return JSON.stringify(obj, null, 2); }
+
+    function Toggle({ label, checked, onChange, disabled }) {
+      return (
+        <label className={\`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 \${disabled ? "opacity-50" : ""}\`}>
+          <span className="text-sm">{label}</span>
+          <button
+            type="button"
+            className={\`w-12 h-7 rounded-full p-1 transition \${checked ? "bg-black" : "bg-neutral-200"}\`}
+            onClick={() => !disabled && onChange(!checked)}
+            disabled={disabled}
+            aria-pressed={checked}
+          >
+            <span className={\`block h-5 w-5 rounded-full bg-white transition \${checked ? "translate-x-5" : "translate-x-0"}\`}></span>
+          </button>
+        </label>
+      );
+    }
+
+    function PESSmPESSForm() {
+      const [answers, setAnswers] = useState(defaultAnswers);
+      const [weightsJSON, setWeightsJSON] = useState("");
+      const [useDemo, setUseDemo] = useState(true);
+      const [error, setError] = useState("");
+
+      const weights = useMemo(() => {
+        setError("");
+        if (useDemo || !weightsJSON.trim()) return DEMO_WEIGHTS;
+        try { return JSON.parse(weightsJSON); }
+        catch { setError("JSON invalide"); return DEMO_WEIGHTS; }
+      }, [weightsJSON, useDemo]);
+
+      const score = useMemo(() => {
+        let s = 0;
+        s += weights.age?.[answers.age] ?? 0;
+        s += weights.smoking?.[answers.smoking] ?? 0;
+        if (answers.rootPlaning) s += Number(weights.items?.rootPlaning ?? 0);
+        if (answers.looseTooth) s += Number(weights.items?.looseTooth ?? 0);
+        if (answers.boneLossTold) s += Number(weights.items?.boneLossTold ?? 0);
+        if (answers.mode === "PESS") {
+          if (answers.toothNotRight) s += Number(weights.items?.toothNotRight ?? 0);
+          s += Number(weights.items?.selfRatedGumsTeeth?.[answers.selfRated] ?? 0);
+        }
+        return s;
+      }, [answers, weights]);
+
+      const riskCategory = score >= 5 ? "Risque élevé (≥5)" : "Risque faible (<5)";
+      const handleChange = (f, v) => setAnswers(p => ({...p, [f]: v}));
+
+      return (
+        <div className="min-h-screen bg-neutral-50 p-6">
+          <div className="mx-auto max-w-4xl">
+            <header className="mb-6 flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-semibold">Auto-questionnaire PESS / mPESS</h1>
+                <p className="text-sm text-neutral-600 mt-1">Score total 0–13 • Seuil recommandé ≥5</p>
+              </div>
+              <select
+                className="rounded-2xl border px-3 py-2 bg-white shadow-sm"
+                value={answers.mode}
+                onChange={e => handleChange("mode", e.target.value)}
+              >
+                <option value="mPESS">mPESS</option>
+                <option value="PESS">PESS</option>
+              </select>
+            </header>
+
+            <div className="grid md:grid-cols-3 gap-6">
+              <section className="md:col-span-2 space-y-4">
+                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                  <h2 className="text-lg font-medium mb-3">Âge</h2>
+                  {Object.keys(DEMO_WEIGHTS.age).map(opt => (
+                    <button key={opt} className={\`m-1 rounded-xl border px-3 py-2 text-sm \${answers.age===opt?"border-black":"border-neutral-300"}\`} onClick={()=>handleChange("age",opt)}>{opt}</button>
+                  ))}
+                </div>
+                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                  <h2 className="text-lg font-medium mb-3">Tabac</h2>
+                  {Object.entries({never:"Non-fumeur", former:"Ancien fumeur", current:"Fumeur actuel"}).map(([k,l]) => (
+                    <button key={k} className={\`m-1 rounded-xl border px-3 py-2 text-sm \${answers.smoking===k?"border-black":"border-neutral-300"}\`} onClick={()=>handleChange("smoking",k)}>{l}</button>
+                  ))}
+                </div>
+                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                  <h2 className="text-lg font-medium mb-3">Signes / antécédents</h2>
+                  <Toggle label="Détartrage / raclage déjà réalisé" checked={answers.rootPlaning} onChange={v=>handleChange("rootPlaning",v)} />
+                  <Toggle label="Dents qui bougent" checked={answers.looseTooth} onChange={v=>handleChange("looseTooth",v)} />
+                  <Toggle label="Un dentiste a dit perte osseuse" checked={answers.boneLossTold} onChange={v=>handleChange("boneLossTold",v)} />
+                  {answers.mode==="PESS" && (
+                    <>
+                      <Toggle label="Une dent n'a pas l'air normale" checked={answers.toothNotRight} onChange={v=>handleChange("toothNotRight",v)} />
+                      <div className="mt-2">
+                        <label className="text-sm block mb-1">Auto-évaluation</label>
+                        {Object.entries({good:"Bonne", fair:"Moyenne", poor:"Mauvaise"}).map(([k,l]) => (
+                          <button key={k} className={\`m-1 rounded-xl border px-3 py-2 text-sm \${answers.selfRated===k?"border-black":"border-neutral-300"}\`} onClick={()=>handleChange("selfRated",k)}>{l}</button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+
+              <aside className="md:col-span-1 space-y-4">
+                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                  <h3 className="text-lg font-medium">Score</h3>
+                  <div className="text-4xl font-semibold">{score}</div>
+                  <div className="text-sm">/13 – {riskCategory}</div>
+                </div>
+                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                  <h3 className="text-sm font-medium mb-2">Pondérations (JSON)</h3>
+                  <label className="text-xs mb-2 block">
+                    <input type="checkbox" checked={useDemo} onChange={e=>setUseDemo(e.target.checked)} /> Mode Démo
+                  </label>
+                  <textarea className="w-full h-48 rounded-xl border p-2 text-xs font-mono" placeholder={pretty(DEMO_WEIGHTS)} value={weightsJSON} onChange={e=>setWeightsJSON(e.target.value)} />
+                  {error && <p className="text-xs text-red-600 mt-2">{error}</p>}
+                </div>
+              </aside>
+            </div>
+
+            <footer className="mt-8 text-xs text-neutral-500">
+              ⚠️ Dépistage uniquement – ne remplace pas un examen clinique.
+            </footer>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<PESSmPESSForm/>);
+  </script>
+</body>
+</html>
